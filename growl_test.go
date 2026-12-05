@@ -1,9 +1,11 @@
 package main
 
 import (
+	"io"
 	"net"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGrowlNotify(t *testing.T) {
@@ -19,19 +21,23 @@ func TestGrowlNotify(t *testing.T) {
 			if err != nil {
 				return
 			}
-			buf := make([]byte, 4096)
-			n, _ := c.Read(buf)
-			got <- string(buf[:n])
+			c.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+			b, _ := io.ReadAll(c)
+			got <- string(b)
+			c.SetReadDeadline(time.Time{})
 			c.Write([]byte("GNTP/1.0 -OK NONE\r\nResponse-Action: REGISTER\r\n\r\n"))
 			c.Close()
 		}
 	}()
-	if err := (&Growl{Addr: ln.Addr().String()}).Notify("t", "line1\nline2"); err != nil {
+	if err := (&Growl{Addr: ln.Addr().String(), Icon: []byte("PNGDATA")}).Notify("t", "line1\nline2"); err != nil {
 		t.Fatal(err)
 	}
 	reg, not := <-got, <-got
 	if !strings.HasPrefix(reg, "GNTP/1.0 REGISTER NONE\r\n") || !strings.HasPrefix(not, "GNTP/1.0 NOTIFY NONE\r\n") {
 		t.Fatalf("bad frames:\n%s\n%s", reg, not)
+	}
+	if !strings.Contains(not, "Notification-Icon: x-growl-resource://") || !strings.Contains(not, "Length: 7\r\n\r\nPNGDATA\r\n\r\n") || !strings.Contains(reg, "Application-Icon: x-growl-resource://") {
+		t.Fatalf("icon resource missing:\n%q\n%q", reg, not)
 	}
 	if !strings.Contains(not, "Notification-Text: line1 line2\r\n") {
 		t.Fatalf("newline not sanitized: %q", not)

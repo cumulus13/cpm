@@ -14,6 +14,7 @@ Edit with `cpm config set KEY VALUE` (dotted keys).
 | `server.tls_cert`, `server.tls_key` | | enable HTTPS when both set |
 | `remote.url`, `remote.token` | | send copies to a server instead of the local DB |
 | `growl.enabled`, `growl.host` | `false`, `127.0.0.1:23053` | initial values; web settings override |
+| `growl.icon` | *(empty)* | PNG path; empty = embedded `assets/cpm.png` |
 | `retention.days`, `retention.max_entries` | `90`, `0` | `0` disables the limit |
 
 Environment: `CPM_CONFIG`, `CPM_HOME`, `CPM_USER`, `CPM_PASSWORD` (TUI), `NO_COLOR`, `COLUMNS` (TUI width).

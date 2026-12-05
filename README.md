@@ -82,6 +82,7 @@ Pinned entries are never removed.
 
 GNTP 1.0 over TCP (default `127.0.0.1:23053`), unencrypted, no password. Enable with
 `cpm config set growl.enabled true` or in the web UI (the DB setting wins once saved there).
+Notifications carry `assets/cpm.png` as icon (sent as a GNTP binary resource). Replace the file before building, or set `growl.icon` to any PNG path at runtime.
 
 ## Build
 

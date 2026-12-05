@@ -304,7 +304,7 @@ func (s *Server) worker(ctx context.Context) {
 			}
 			s.invalidate()
 			if set := s.st.LoadSettings(s.cfg); set.GrowlEnabled {
-				if err := (&Growl{Addr: set.GrowlHost}).Notify("cpm: copied", e.Text); err != nil {
+				if err := NewGrowl(s.cfg, set.GrowlHost).Notify("cpm: copied", e.Text); err != nil {
 					log.Printf("growl: %v", err)
 				}
 			}

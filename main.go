@@ -154,7 +154,7 @@ func record(cfg *Config, text string, noNotify bool) error {
 	}
 	if set := st.LoadSettings(cfg); set.GrowlEnabled && !noNotify {
 		done := make(chan struct{})
-		go func() { _ = (&Growl{Addr: set.GrowlHost}).Notify("cpm: copied", text); close(done) }()
+		go func() { _ = NewGrowl(cfg, set.GrowlHost).Notify("cpm: copied", text); close(done) }()
 		select {
 		case <-done:
 		case <-time.After(1500 * time.Millisecond):

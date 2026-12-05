@@ -35,6 +35,7 @@ type Config struct {
 	Growl struct {
 		Enabled bool   `json:"enabled"`
 		Host    string `json:"host"`
+		Icon    string `json:"icon"` // PNG path; empty = embedded cpm.png
 	} `json:"growl"`
 
 	Retention struct {

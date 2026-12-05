@@ -1,15 +1,48 @@
 package main
 
 import (
+	"crypto/md5"
+	_ "embed"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"net"
+	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
 
+//go:embed assets/cpm.png
+var defaultIcon []byte
+
 // Growl sends GNTP 1.0 (unencrypted, no password) notifications.
-type Growl struct{ Addr string }
+// Icon (PNG bytes) is sent as a GNTP binary resource; nil disables the icon.
+type Growl struct {
+	Addr string
+	Icon []byte
+}
+
+// NewGrowl uses growl.icon from config when set and readable, else the embedded cpm.png.
+func NewGrowl(cfg *Config, addr string) *Growl {
+	g := &Growl{Addr: addr, Icon: defaultIcon}
+	if cfg.Growl.Icon != "" {
+		if b, err := os.ReadFile(cfg.Growl.Icon); err == nil {
+			g.Icon = b
+		}
+	}
+	return g
+}
+
+func (g *Growl) iconParts() (header, resource string) {
+	if len(g.Icon) == 0 {
+		return "", ""
+	}
+	sum := md5.Sum(g.Icon)
+	id := hex.EncodeToString(sum[:])
+	return "x-growl-resource://" + id,
+		fmt.Sprintf("Identifier: %s\r\nLength: %d\r\n\r\n%s\r\n\r\n", id, len(g.Icon), g.Icon)
+}
 
 func gntpClean(s string, max int) string {
 	s = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s)
@@ -53,12 +86,24 @@ func (g *Growl) send(payload string) error {
 }
 
 func (g *Growl) Notify(title, text string) error {
-	reg := "GNTP/1.0 REGISTER NONE\r\nApplication-Name: cpm\r\nNotifications-Count: 1\r\n\r\n" +
-		"Notification-Name: clipboard\r\nNotification-Display-Name: Clipboard\r\nNotification-Enabled: True\r\n\r\n"
+	icon, res := g.iconParts()
+	reg := "GNTP/1.0 REGISTER NONE\r\nApplication-Name: cpm\r\n"
+	if icon != "" {
+		reg += "Application-Icon: " + icon + "\r\n"
+	}
+	reg += "Notifications-Count: 1\r\n\r\n" +
+		"Notification-Name: clipboard\r\nNotification-Display-Name: Clipboard\r\nNotification-Enabled: True\r\n"
+	if icon != "" {
+		reg += "Notification-Icon: " + icon + "\r\n"
+	}
+	reg += "\r\n" + res
 	if err := g.send(reg); err != nil {
 		return err
 	}
 	n := "GNTP/1.0 NOTIFY NONE\r\nApplication-Name: cpm\r\nNotification-Name: clipboard\r\n" +
-		"Notification-Title: " + gntpClean(title, 80) + "\r\nNotification-Text: " + gntpClean(text, 300) + "\r\n\r\n"
-	return g.send(n)
+		"Notification-Title: " + gntpClean(title, 80) + "\r\nNotification-Text: " + gntpClean(text, 300) + "\r\n"
+	if icon != "" {
+		n += "Notification-Icon: " + icon + "\r\n"
+	}
+	return g.send(n + "\r\n" + res)
 }
