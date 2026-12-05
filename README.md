@@ -43,7 +43,7 @@ cpm token new laptop            # API token for CLI/TUI/scripts
 ```
 
 Web UI: history with search, source/host/date/pinned filters and pagination, stats, retention + Growl settings,
-API tokens, light/dark/auto theme.
+live auto-refresh (on by default, toggle in the History tab; pauses when the tab is hidden), API tokens, light/dark/auto theme.
 
 Point the CLI at a server (history and Growl then live on the server):
 
