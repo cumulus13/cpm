@@ -1,0 +1,109 @@
+# cpm 📋
+
+Clipboard path manager. Copies the current directory (or a joined path) to the clipboard on any platform,
+records it in a searchable history, and ships a web UI, a REST API, a colored terminal UI and Growl notifications.
+
+Single static Go binary, no CGO. Runs on Linux, macOS, Windows, FreeBSD and Android (Termux), incl. armv6/armv7.
+
+## Quick start
+
+```sh
+go install github.com/cumulus13/cpm@latest   # or download a release binary
+cpm                  # copy current directory
+cpm src/main.go      # copy <cwd>/src/main.go
+cpm -h
+```
+
+## Path rules
+
+| Command | Result |
+|---|---|
+| `cpm` | cwd |
+| `cpm PATH` | `cwd/PATH` (absolute `PATH` is copied as-is) |
+| `cpm P1 P2` | `P1` absolute → `P1/P2`; `P1` exists in cwd → `cwd/P1/P2`; otherwise `P1/P2` as given |
+| `cpm ANY -l` | POSIX style (`/`) on any OS |
+| `cpm ANY -L` | Windows style (`\`) on any OS |
+| `cpm -n ANY` | print only, do not touch the clipboard |
+
+Default style follows the OS (`cpm config set style linux|windows|auto` to pin it). `~` is expanded, `..` is resolved.
+Absolute detection understands both Windows (`C:\`, `\\server\share`) and POSIX syntax everywhere.
+To copy a path named like a subcommand (`config`, `serve`, ...) use `cpm -- config` or `cpm ./config`.
+
+## Clipboard backends
+
+Termux (`termux-clipboard-set`, package `termux-api`), Windows (PowerShell `Set-Clipboard`, `clip`), macOS (`pbcopy`),
+Wayland (`wl-copy`), X11 (`xclip`, `xsel`), WSL (`clip.exe`). Fallback: OSC 52 terminal escape (works over SSH).
+
+## Server, web UI and API
+
+```sh
+cpm serve                       # http://127.0.0.1:8787, first run prints the admin password
+cpm user set admin 'new-password'
+cpm token new laptop            # API token for CLI/TUI/scripts
+```
+
+Web UI: history with search, source/host/date/pinned filters and pagination, stats, retention + Growl settings,
+API tokens, light/dark/auto theme.
+
+Point the CLI at a server (history and Growl then live on the server):
+
+```sh
+cpm config set remote.url http://server:8787
+cpm config set remote.token cpm_...
+```
+
+See [docs/API.md](docs/API.md).
+
+## Terminal UI
+
+```sh
+cpm tui                                  # prompts for user/password
+cpm tui --url http://server:8787 --token cpm_...
+```
+
+Commands: `n`/`p` page, `/text` search, `s SRC` source filter, `k` pinned only, `c ID` copy, `d ID` delete,
+`t ID` pin/unpin, `v ID` view, `r` refresh, `q` quit. Line-based on purpose: no raw-mode dependency, works on every platform.
+
+## Database and retention
+
+Default: SQLite file in the config dir (pure Go driver). Others:
+
+```sh
+cpm config set db.driver postgres
+cpm config set db.dsn "postgres://user:pass@host/cpm?sslmode=disable"
+cpm config set db.driver mysql
+cpm config set db.dsn "user:pass@tcp(host:3306)/cpm"
+```
+
+Retention (`retention.days`, `retention.max_entries`, or via the web UI) is enforced hourly by `cpm serve`.
+Pinned entries are never removed.
+
+## Growl
+
+GNTP 1.0 over TCP (default `127.0.0.1:23053`), unencrypted, no password. Enable with
+`cpm config set growl.enabled true` or in the web UI (the DB setting wins once saved there).
+
+## Build
+
+```sh
+make build   # ./cpm
+make test
+make dist    # all platforms into dist/
+```
+
+More: [docs/CONFIG.md](docs/CONFIG.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/TERMUX.md](docs/TERMUX.md).
+
+## License
+
+MIT
+
+## 👤 Author
+        
+[Hadi Cahyadi](mailto:cumulus13@gmail.com)
+    
+
+[![Buy Me a Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/cumulus13)
+
+[![Donate via Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/cumulus13)
+ 
+[Support me on Patreon](https://www.patreon.com/cumulus13)

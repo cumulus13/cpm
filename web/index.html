@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cpm</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2230;--mut:#69728a;--bd:#dfe3ec;--ac:#3b6cf6;--ac2:#e8eeff;--bad:#d93a3a;--ok:#1f9d55}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1219;--card:#171c27;--fg:#e6e9f2;--mut:#8b94ab;--bd:#272e3d;--ac:#6c92ff;--ac2:#1d2740;--bad:#ff6b6b;--ok:#4cd18a}}
+:root[data-theme=dark]{--bg:#0f1219;--card:#171c27;--fg:#e6e9f2;--mut:#8b94ab;--bd:#272e3d;--ac:#6c92ff;--ac2:#1d2740;--bad:#ff6b6b;--ok:#4cd18a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+header b{font-size:16px}nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--ac)}button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+nav button{border:0;background:none;color:var(--mut)}nav button.on{background:var(--ac2);color:var(--ac);font-weight:600}
+input,select{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px 10px}
+main{max-width:1100px;margin:20px auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat b{display:block;font-size:24px}.mut{color:var(--mut)}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+td.t{word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px}.bars div{flex:1;background:var(--ac);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.bars span{position:absolute;top:-16px;left:0;right:0;text-align:center;font-size:10px;color:var(--mut)}
+.login{max-width:320px;margin:15vh auto}.login input{width:100%;margin-bottom:10px}
+.err{color:var(--bad)}.ok{color:var(--ok)}.hide{display:none}label{display:block;margin:10px 0 4px;color:var(--mut)}
+code{background:var(--ac2);padding:2px 6px;border-radius:6px;word-break:break-all}
+</style>
+</head>
+<body>
+<div id="login" class="card login hide">
+  <h2>📋 cpm</h2>
+  <input id="lu" placeholder="username" autocomplete="username">
+  <input id="lp" type="password" placeholder="password" autocomplete="current-password">
+  <button class="p" id="lb" style="width:100%">Sign in</button>
+  <p class="err" id="le"></p>
+</div>
+<div id="app" class="hide">
+<header><b>📋 cpm</b>
+<nav id="nav"><button data-v="history" class="on">History</button><button data-v="stats">Stats</button><button data-v="settings">Settings</button><button data-v="tokens">API tokens</button></nav>
+<button id="theme" title="Toggle theme">🌓</button><button id="out">Sign out</button></header>
+<main>
+<section id="v-history">
+  <div class="card"><div class="row">
+    <input id="q" placeholder="Search…" style="flex:1;min-width:160px">
+    <input id="src" placeholder="source (cli, web…)" size="14"><input id="host" placeholder="host" size="12">
+    <input id="from" type="date"><input id="to" type="date">
+    <label style="margin:0;display:flex;gap:4px;align-items:center"><input type="checkbox" id="pin">pinned</label>
+    <select id="per"><option>25</option><option>50</option><option>100</option></select>
+    <button class="p" id="go">Search</button></div>
+    <table><thead><tr><th></th><th>Time</th><th>Content</th><th>Source</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <div class="row" style="margin:12px 0 0;justify-content:space-between"><span class="mut" id="info"></span>
+    <span><button id="prev">‹ Prev</button> <button id="next">Next ›</button></span></div></div>
+</section>
+<section id="v-stats" class="hide">
+  <div class="grid" id="cards"></div><br>
+  <div class="card"><b>Last 14 days</b><br><br><div class="bars" id="bars"></div></div>
+  <div class="grid"><div class="card"><b>Sources</b><div id="srcs"></div></div><div class="card"><b>Hosts</b><div id="hosts"></div></div></div>
+</section>
+<section id="v-settings" class="hide"><div class="card" style="max-width:520px">
+  <label>Retention (days, 0 = forever)</label><input id="sd" type="number" min="0">
+  <label>Max entries (0 = unlimited)</label><input id="sm" type="number" min="0">
+  <label><input type="checkbox" id="sg"> Growl notifications</label>
+  <label>Growl host</label><input id="sh" placeholder="127.0.0.1:23053">
+  <p><button class="p" id="ss">Save</button> <span id="sok" class="ok"></span></p>
+  <p class="mut">Pinned entries are never pruned. Pruning runs hourly.</p></div></section>
+<section id="v-tokens" class="hide"><div class="card">
+  <div class="row"><input id="tn" placeholder="token name"><button class="p" id="tc">Create token</button></div>
+  <p id="tnew"></p><table><tbody id="trows"></tbody></table>
+  <p class="mut">Use as <code>Authorization: Bearer TOKEN</code>. In the CLI: <code>cpm config set remote.token TOKEN</code></p></div></section>
+</main></div>
+<script>
+const $=s=>document.querySelector(s);let page=1,total=0;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(m,p,b){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});
+  if(r.status===401&&p!=='/api/login'){showLogin();throw new Error('unauthorized')}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);return j}
+function showLogin(){$('#app').classList.add('hide');$('#login').classList.remove('hide')}
+function showApp(){$('#login').classList.add('hide');$('#app').classList.remove('hide');load()}
+$('#lb').onclick=async()=>{try{await api('POST','/api/login',{user:$('#lu').value,password:$('#lp').value});$('#le').textContent='';showApp()}catch(e){$('#le').textContent=e.message}};
+$('#lp').onkeydown=e=>{if(e.key==='Enter')$('#lb').click()};
+$('#out').onclick=async()=>{await api('POST','/api/logout').catch(()=>{});showLogin()};
+const themes=['auto','light','dark'];try{const t=localStorage.getItem('cpm-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+$('#theme').onclick=()=>{const c=document.documentElement.dataset.theme,n=themes[(themes.indexOf(c)+1)%3];document.documentElement.dataset.theme=n;try{localStorage.setItem('cpm-theme',n)}catch(e){}};
+$('#nav').onclick=e=>{const v=e.target.dataset.v;if(!v)return;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b===e.target));
+  ['history','stats','settings','tokens'].forEach(x=>$('#v-'+x).classList.toggle('hide',x!==v));({history:load,stats:loadStats,settings:loadSettings,tokens:loadTokens})[v]()};
+async function load(){const p=new URLSearchParams({page,per:$('#per').value,q:$('#q').value,source:$('#src').value,host:$('#host').value,from:$('#from').value,to:$('#to').value});
+  if($('#pin').checked)p.set('pinned','1');const r=await api('GET','/api/entries?'+p);total=r.total;
+  $('#rows').innerHTML=r.items.map(e=>`<tr><td>${e.pinned?'📌':''}</td><td class="mut" style="white-space:nowrap">${new Date(e.created_at*1e3).toLocaleString()}</td>
+  <td class="t">${esc(e.text)}</td><td class="mut">${esc(e.source)}<br>${esc(e.host)}</td>
+  <td style="white-space:nowrap"><button data-a="copy" data-i="${e.id}" title="Copy">⧉</button> <button data-a="pin" data-i="${e.id}" data-p="${e.pinned?0:1}" title="Pin">📌</button> <button data-a="del" data-i="${e.id}" title="Delete">🗑</button></td></tr>`).join('')||'<tr><td colspan=5 class="mut">No entries</td></tr>';
+  window._items=Object.fromEntries(r.items.map(e=>[e.id,e]));const pages=Math.max(1,Math.ceil(total/r.per));
+  $('#info').textContent=`Page ${page} of ${pages} · ${total} entries`;$('#prev').disabled=page<=1;$('#next').disabled=page>=pages}
+$('#rows').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.i;
+  if(b.dataset.a==='copy'){try{await navigator.clipboard.writeText(window._items[id].text);b.textContent='✓'}catch(x){b.textContent='✗'}setTimeout(()=>b.textContent='⧉',900)}
+  else if(b.dataset.a==='pin'){await api('POST',`/api/entries/${id}/pin`,{pinned:b.dataset.p==='1'});load()}
+  else if(confirm('Delete entry '+id+'?')){await api('DELETE','/api/entries/'+id);load()}};
+$('#go').onclick=()=>{page=1;load()};$('#q').onkeydown=e=>{if(e.key==='Enter')$('#go').click()};
+$('#prev').onclick=()=>{page--;load()};$('#next').onclick=()=>{page++;load()};$('#per').onchange=()=>{page=1;load()};
+async function loadStats(){const s=await api('GET','/api/stats');const kb=(s.bytes/1024).toFixed(1)+' KB';
+  $('#cards').innerHTML=[['Total',s.total],['Today',s.today],['Pinned',s.pinned],['Stored',kb]].map(([k,v])=>`<div class="card stat"><span class="mut">${k}</span><b>${v}</b></div>`).join('');
+  const mx=Math.max(1,...s.days.map(d=>d.count));$('#bars').innerHTML=s.days.map(d=>`<div style="height:${d.count/mx*100}%" title="${d.day}: ${d.count}"><span>${d.count||''}</span></div>`).join('');
+  const list=o=>Object.entries(o).map(([k,v])=>`<div class="row" style="justify-content:space-between;margin:6px 0"><span>${esc(k)||'—'}</span><b>${v}</b></div>`).join('')||'<p class="mut">none</p>';
+  $('#srcs').innerHTML=list(s.sources);$('#hosts').innerHTML=list(s.hosts)}
+async function loadSettings(){const s=await api('GET','/api/settings');$('#sd').value=s.retention_days;$('#sm').value=s.max_entries;$('#sg').checked=s.growl_enabled;$('#sh').value=s.growl_host;$('#sok').textContent=''}
+$('#ss').onclick=async()=>{try{await api('PUT','/api/settings',{retention_days:+$('#sd').value,max_entries:+$('#sm').value,growl_enabled:$('#sg').checked,growl_host:$('#sh').value});$('#sok').textContent='Saved'}catch(e){$('#sok').textContent=e.message}};
+async function loadTokens(){const t=await api('GET','/api/tokens');$('#trows').innerHTML=t.map(x=>`<tr><td>${esc(x.name)}</td><td class="mut">${new Date(x.created_at*1e3).toLocaleString()}</td><td><button data-i="${x.id}">Revoke</button></td></tr>`).join('')||'<tr><td class="mut">No tokens</td></tr>'}
+$('#tc').onclick=async()=>{const r=await api('POST','/api/tokens',{name:$('#tn').value});$('#tnew').innerHTML='Copy it now, it is shown once: <code>'+esc(r.token)+'</code>';loadTokens()};
+$('#trows').onclick=async e=>{const b=e.target.closest('button');if(b&&confirm('Revoke token?')){await api('DELETE','/api/tokens/'+b.dataset.i);loadTokens()}};
+api('GET','/api/me').then(showApp).catch(showLogin);
+</script></body></html>

@@ -1,0 +1,18 @@
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+LDFLAGS := -s -w -X main.version=$(VERSION)
+export CGO_ENABLED=0
+
+.PHONY: build test dist clean
+build:
+	go build -ldflags "$(LDFLAGS)" -o cpm .
+test:
+	go vet ./... && go test ./...
+dist:
+	@mkdir -p dist
+	@for t in linux/amd64 linux/arm64 linux/arm/7 linux/arm/6 linux/386 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64 freebsd/amd64; do \
+	  os=$${t%%/*}; rest=$${t#*/}; arch=$${rest%%/*}; arm=$${rest#*/}; [ "$$arm" = "$$rest" ] && arm=""; \
+	  ext=""; [ $$os = windows ] && ext=.exe; name=cpm-$$os-$$arch$${arm:+v$$arm}; \
+	  echo $$name; GOOS=$$os GOARCH=$$arch GOARM=$$arm go build -ldflags "$(LDFLAGS)" -o dist/$$name$$ext . || exit 1; \
+	done
+clean:
+	rm -rf dist cpm cpm.exe

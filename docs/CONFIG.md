@@ -1,0 +1,30 @@
+# Configuration
+
+File: `cpm config path` (override with `CPM_CONFIG`; data dir with `CPM_HOME`). Create with `cpm config init`.
+Edit with `cpm config set KEY VALUE` (dotted keys).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `style` | `auto` | `auto`, `linux`, `windows` |
+| `color`, `emoji` | `true` | auto-disabled when stdout is not a terminal; `NO_COLOR` is honored |
+| `history` | `true` | record each copy |
+| `db.driver` | `sqlite` | `sqlite`, `postgres`, `mysql` |
+| `db.dsn` | *(empty)* | empty = `<config dir>/cpm.db`; sqlite takes a file path |
+| `server.listen` | `127.0.0.1:8787` | |
+| `server.tls_cert`, `server.tls_key` | | enable HTTPS when both set |
+| `remote.url`, `remote.token` | | send copies to a server instead of the local DB |
+| `growl.enabled`, `growl.host` | `false`, `127.0.0.1:23053` | initial values; web settings override |
+| `retention.days`, `retention.max_entries` | `90`, `0` | `0` disables the limit |
+
+Environment: `CPM_CONFIG`, `CPM_HOME`, `CPM_USER`, `CPM_PASSWORD` (TUI), `NO_COLOR`, `COLUMNS` (TUI width).
+
+## 👤 Author
+        
+[Hadi Cahyadi](mailto:cumulus13@gmail.com)
+    
+
+[![Buy Me a Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/cumulus13)
+
+[![Donate via Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/cumulus13)
+ 
+[Support me on Patreon](https://www.patreon.com/cumulus13)
