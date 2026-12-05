@@ -1,9 +1,7 @@
 name: Release
 on:
-  push:
-    tags: ["v*"]
-permissions:
-  contents: write
+  push: { tags: ["v*"] }
+permissions: { contents: write, packages: write }
 jobs:
   release:
     runs-on: ubuntu-latest
