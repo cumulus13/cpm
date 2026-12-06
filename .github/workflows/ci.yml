@@ -2,6 +2,9 @@ name: CI
 on:
   push: { branches: [main,master] }
   pull_request:
+defaults:
+  run:
+    shell: bash
 jobs:
   test:
     strategy:
@@ -36,9 +39,7 @@ jobs:
       - run: go vet -tags tray ./...
         env:
           CGO_ENABLED: ${{ matrix.os == 'macos-latest' && '1' || '0' }}
-      - run: go build -tags tray -o /dev/null .
-        if: matrix.os != 'windows-latest'
+      - run: go build -tags tray -o tray.out .
         env:
           CGO_ENABLED: ${{ matrix.os == 'macos-latest' && '1' || '0' }}
-      - run: go build -tags tray -o NUL .
-        if: matrix.os == 'windows-latest'
+

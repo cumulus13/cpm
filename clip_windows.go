@@ -30,8 +30,8 @@ const (
 	gmemMoveable  = 0x0002
 )
 
-// nativeClipboard sets CF_UNICODETEXT through the Win32 API (no PowerShell
-// start-up cost, which is typically 300-1000 ms).
+// nativeClipboard sets CF_UNICODETEXT through the Win32 API (no external
+// process, so no start-up cost).
 func nativeClipboard(text string) error {
 	u := utf16.Encode([]rune(text + "\x00"))
 	size := uintptr(len(u) * 2)

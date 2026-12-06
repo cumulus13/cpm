@@ -38,6 +38,8 @@ func run(args []string) int {
 			return cmdUser(ui, cfg, args[1:])
 		case "__record":
 			return cmdRecord(cfg, args[1:])
+		case "autostart":
+			return cmdAutostart(ui, cfg, args[1:])
 		case "tray":
 			return cmdTray(ui, cfg, args[1:])
 		case "version":
@@ -75,6 +77,7 @@ func usage(ui *UI) {
   cpm serve [--listen ADDR]        web UI + REST API
   cpm tui [--url U] [--token T]    terminal client for the server
   cpm tray                         tray icon + server in one process (build with -tags tray)
+  cpm autostart enable|disable|status [--serve]   start tray (or server) at login, native per OS
   cpm token new [NAME]             create an API token (local DB)
   cpm user set NAME PASSWORD       create/update a web user (local DB)
   cpm version

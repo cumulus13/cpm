@@ -33,15 +33,7 @@ func CopyClipboard(text string) error {
 			}
 		}
 	case runtime.GOOS == "windows":
-		if have("powershell") {
-			ps := "[Console]::InputEncoding=[Text.Encoding]::UTF8;Set-Clipboard -Value ([Console]::In.ReadToEnd().TrimEnd())"
-			if err = pipeTo(text, "powershell", "-NoProfile", "-NonInteractive", "-Command", ps); err == nil {
-				return nil
-			}
-		}
-		if err = pipeTo(text, "clip"); err == nil {
-			return nil
-		}
+		// handled by nativeClipboard (Win32 API) above; nothing else is spawned
 	case runtime.GOOS == "darwin":
 		if err = pipeTo(text, "pbcopy"); err == nil {
 			return nil

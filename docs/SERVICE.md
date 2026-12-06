@@ -36,7 +36,7 @@ systemctl --user daemon-reload && systemctl --user enable --now cpm
 loginctl enable-linger "$USER"      # optional: run without an open session
 ```
 
-Tray on Linux: copy `contrib/xdg/cpm-tray.desktop` to `~/.config/autostart/`. The tray speaks the
+Tray on Linux: `cpm autostart enable` (or copy `contrib/xdg/cpm-tray.desktop` to `~/.config/autostart/`). The tray speaks the
 StatusNotifierItem D-Bus protocol; GNOME needs the *AppIndicator and KStatusNotifierItem* extension, KDE/XFCE/others work out of the box.
 Do not enable the systemd unit and the tray together.
 
@@ -57,29 +57,37 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.cumulus13.cpm.plist
 launchctl bootout gui/$(id -u)/com.cumulus13.cpm        # uninstall
 ```
 
-For the menu-bar app use the tray build and `contrib/launchd/com.cumulus13.cpm.tray.plist` instead.
+For the menu-bar app use the tray build and `cpm autostart enable` (writes a LaunchAgent loaded at next login) or `contrib/launchd/com.cumulus13.cpm.tray.plist`.
 The macOS tray needs CGO (Cocoa), so it must be built on macOS: `CGO_ENABLED=1 go build -tags tray`.
 
 ## Windows
 
-Task Scheduler (no extra software), at user logon:
+Per-user, at logon, no extra software (writes the registry `Run` key through the Win32 API):
 
-```powershell
-.\contrib\windows\install.ps1 -Exe C:\Tools\cpm-tray.exe -Mode Tray     # tray build, no console window
-.\contrib\windows\install.ps1 -Exe C:\Tools\cpm.exe -Mode Server        # headless, hidden
-.\contrib\windows\install.ps1 -Remove
+```bat
+cpm-tray.exe autostart enable          rem tray build, no console window
+cpm.exe autostart enable --serve       rem headless server (a console window appears at logon)
+cpm.exe autostart status
+cpm.exe autostart disable
 ```
 
 A real Windows service that starts before logon: `sc.exe create cpm binPath= "C:\Tools\cpm.exe serve"` does **not**
 work (cpm does not implement the service control protocol, error 1053). Wrap it with [NSSM](https://nssm.cc):
 
-```powershell
+```bat
 nssm install cpm C:\Tools\cpm.exe serve
 nssm set cpm AppEnvironmentExtra CPM_HOME=C:\ProgramData\cpm
 nssm start cpm
 ```
 
-The service then runs as LocalSystem unless you set `ObjectName`; its config/data dir is then that account's, so
+Or the built-in Task Scheduler (`schtasks.exe`, hidden-window needs the tray build):
+
+```bat
+schtasks /Create /TN cpm /TR "\"C:\Tools\cpm-tray.exe\" tray" /SC ONLOGON /F
+schtasks /Delete /TN cpm /F
+```
+
+The NSSM service runs as LocalSystem unless you set `ObjectName`; its config/data dir is then that account's, so
 set `CPM_HOME` as above and use the same value for `cpm user set` / `cpm token new`.
 
 ## FreeBSD
