@@ -14,7 +14,7 @@ jobs:
           - { os: ubuntu-latest,  goos: linux,   goarch: arm64, cgo: "0", flags: "",              ext: "" }
           - { os: windows-latest, goos: windows, goarch: amd64, cgo: "0", flags: "-H=windowsgui", ext: ".exe" }
           - { os: macos-latest,   goos: darwin,  goarch: arm64, cgo: "1", flags: "",              ext: "" }
-          - { os: macos-13,       goos: darwin,  goarch: amd64, cgo: "1", flags: "",              ext: "" }
+          - { os: macos-latest,       goos: darwin,  goarch: amd64, cgo: "1", flags: "",              ext: "" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
