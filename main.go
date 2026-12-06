@@ -12,6 +12,9 @@ import (
 
 var version = "dev"
 
+// trayDefault is set by the tray build: running it with no arguments starts the tray.
+var trayDefault bool
+
 func main() { os.Exit(run(os.Args[1:])) }
 
 func run(args []string) int {
@@ -22,6 +25,9 @@ func run(args []string) int {
 		return 2
 	}
 	ui := NewUI(cfg)
+	if len(args) == 0 && trayDefault {
+		return cmdTray(ui, cfg, nil)
+	}
 	if len(args) > 0 {
 		switch args[0] {
 		case "config":

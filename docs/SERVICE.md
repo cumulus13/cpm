@@ -6,7 +6,7 @@ Two ways to run the server:
 - **`cpm tray`**: tray icon **and** the same server in one process, for desktops. Needs the tray build
   (`cpm-tray-*` release assets, or `make tray`). Menu: Open web UI, five most recent copies (click to copy),
   Growl on/off, Quit. On first run the generated admin password is written to `<config dir>/admin-password.txt`
-  (a GUI build has no console to print it). Use *either* `serve` *or* `tray`, not both on the same port.
+  (a GUI build has no console to print it). Use *either* `serve` *or* `tray`, not both on the same port. The tray build starts the tray when run with no arguments (the GUI build has no console, so errors go to `<config dir>/record.log`); a second instance exits because the port is taken.
 
 The CLI (`cpm path`) never needs a running service: it writes to the DB itself (or to `remote.url`).
 Service files live in [`contrib/`](../contrib). They are provided as-is; paths assume the binary is in

@@ -56,7 +56,7 @@ See [docs/API.md](docs/API.md).
 
 ## Tray and services
 
-`cpm tray` runs the server plus a tray icon (recent copies, open web UI, Growl toggle). It needs the tray build
+`cpm tray` (or just running the tray build, e.g. `cpm-tray.exe`, with no arguments) runs the server plus a tray icon (recent copies, open web UI, Growl toggle). It needs the tray build
 (`make tray`, or the `cpm-tray-*` release assets). `cpm autostart enable` starts it at login (registry Run key on Windows, XDG autostart on Linux, LaunchAgent on macOS). Install `cpm serve`/`cpm tray` as a service on Linux, macOS,
 Windows, FreeBSD and Termux: see [docs/SERVICE.md](docs/SERVICE.md).
 

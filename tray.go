@@ -18,7 +18,10 @@ import (
 	"fyne.io/systray"
 )
 
-func init() { runtime.LockOSThread() } // GUI toolkits on macOS need the main thread
+func init() {
+	runtime.LockOSThread() // GUI toolkits on macOS need the main thread
+	trayDefault = true
+}
 
 const recentSlots = 5
 
@@ -71,14 +74,18 @@ func cmdTray(ui *UI, cfg *Config, args []string) int {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	ready := make(chan struct{})
 	go func() {
-		if err := serveMain(ctx, cfg, cfg.Server.Listen, st); err != nil {
+		err := serveMain(ctx, cfg, cfg.Server.Listen, st)
+		if err != nil { // e.g. port in use because another cpm is already running
 			logRecordErr(fmt.Errorf("server: %w", err))
+			<-ready
+			systray.Quit()
 		}
 		close(done)
 	}()
 
-	systray.Run(func() { trayReady(cfg, st, url) }, func() {
+	systray.Run(func() { close(ready); trayReady(cfg, st, url) }, func() {
 		cancel()
 		select {
 		case <-done:
