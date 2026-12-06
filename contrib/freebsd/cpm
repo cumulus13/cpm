@@ -1,0 +1,17 @@
+#!/bin/sh
+# FreeBSD. Install: cp cpm /usr/local/etc/rc.d/cpm && chmod +x /usr/local/etc/rc.d/cpm
+#   sysrc cpm_enable=YES && service cpm start
+# PROVIDE: cpm
+# REQUIRE: NETWORKING
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+name=cpm
+rcvar=cpm_enable
+load_rc_config $name
+: ${cpm_enable:=NO}
+: ${cpm_home:=/var/db/cpm}
+pidfile=/var/run/cpm.pid
+command=/usr/sbin/daemon
+command_args="-f -p ${pidfile} /usr/bin/env CPM_HOME=${cpm_home} /usr/local/bin/cpm serve"
+run_rc_command "$1"

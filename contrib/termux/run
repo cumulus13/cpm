@@ -1,0 +1,8 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux service (runit via termux-services). Install:
+#   pkg install termux-services && (restart Termux)
+#   mkdir -p $PREFIX/var/service/cpm/log
+#   cp run $PREFIX/var/service/cpm/run && chmod +x $PREFIX/var/service/cpm/run
+#   ln -sf $PREFIX/share/termux-services/svlogger $PREFIX/var/service/cpm/log/run
+#   sv-enable cpm
+exec cpm serve 2>&1

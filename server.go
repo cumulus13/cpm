@@ -331,6 +331,39 @@ func (s *Server) pruner(ctx context.Context) {
 	}
 }
 
+// ensureAdmin creates the first "admin" user and returns its generated password.
+func ensureAdmin(st *Store) (string, error) {
+	if st.UserCount() > 0 {
+		return "", nil
+	}
+	pw := randHex(8)
+	return pw, st.SetUser("admin", pw)
+}
+
+// serveMain runs the HTTP server, ingest worker and pruner until ctx is done.
+func serveMain(ctx context.Context, cfg *Config, listen string, st *Store) error {
+	srv := NewServer(cfg, st)
+	go srv.worker(ctx)
+	go srv.pruner(ctx)
+	hs := &http.Server{Addr: listen, Handler: srv.routes(), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-ctx.Done()
+		sc, c := context.WithTimeout(context.Background(), 5*time.Second)
+		defer c()
+		_ = hs.Shutdown(sc)
+	}()
+	var err error
+	if cfg.Server.TLSCert != "" && cfg.Server.TLSKey != "" {
+		err = hs.ListenAndServeTLS(cfg.Server.TLSCert, cfg.Server.TLSKey)
+	} else {
+		err = hs.ListenAndServe()
+	}
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
+
 func cmdServe(ui *UI, cfg *Config, args []string) int {
 	listen := cfg.Server.Listen
 	for i := 0; i < len(args); i++ {
@@ -356,34 +389,19 @@ func cmdServe(ui *UI, cfg *Config, args []string) int {
 		return 1
 	}
 	defer st.Close()
-	if st.UserCount() == 0 {
-		pw := randHex(8)
-		if err := st.SetUser("admin", pw); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
+	pw, err := ensureAdmin(st)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if pw != "" {
 		fmt.Printf("%s first run: created user %s with password %s (change: cpm user set admin NEWPASS)\n",
 			ui.icon("🔑", "*"), ui.hi("admin"), ui.warn(pw))
 	}
-	srv := NewServer(cfg, st)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	go srv.worker(ctx)
-	go srv.pruner(ctx)
-	hs := &http.Server{Addr: listen, Handler: srv.routes(), ReadHeaderTimeout: 10 * time.Second}
-	go func() {
-		<-ctx.Done()
-		sc, c := context.WithTimeout(context.Background(), 5*time.Second)
-		defer c()
-		_ = hs.Shutdown(sc)
-	}()
 	fmt.Printf("%s cpm server on %s (db: %s)\n", ui.icon("🚀", ">"), ui.hi("http://"+listen), st.kind)
-	if cfg.Server.TLSCert != "" && cfg.Server.TLSKey != "" {
-		err = hs.ListenAndServeTLS(cfg.Server.TLSCert, cfg.Server.TLSKey)
-	} else {
-		err = hs.ListenAndServe()
-	}
-	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := serveMain(ctx, cfg, listen, st); err != nil {
 		fmt.Fprintln(os.Stderr, ui.bad("server error:"), err)
 		return 1
 	}

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=cpm
+Comment=Clipboard manager (tray + server)
+Exec=cpm tray
+Icon=cpm
+Terminal=false
+X-GNOME-Autostart-enabled=true

@@ -54,6 +54,20 @@ cpm config set remote.token cpm_...
 
 See [docs/API.md](docs/API.md).
 
+## Tray and services
+
+`cpm tray` runs the server plus a tray icon (recent copies, open web UI, Growl toggle). It needs the tray build
+(`make tray`, or the `cpm-tray-*` release assets). Install `cpm serve`/`cpm tray` as a service on Linux, macOS,
+Windows, FreeBSD and Termux: see [docs/SERVICE.md](docs/SERVICE.md).
+
+## Performance
+
+The CLI sets the clipboard, prints, and exits; history and Growl are done by a detached child process
+(`cpm __record`), so a slow database or an unreachable Growl host cannot delay the command. Failures there are
+written to `<config dir>/record.log`. Debug timings with `CPM_TRACE=1 cpm ...`; run everything inline with `CPM_SYNC=1`.
+On Windows the clipboard is set through the Win32 API (no PowerShell start-up). On Termux the clipboard goes through the
+Termux:API app, which is inherently slower (a few hundred ms) and outside cpm's control.
+
 ## Terminal UI
 
 ```sh

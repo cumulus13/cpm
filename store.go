@@ -51,6 +51,8 @@ type Settings struct {
 	GrowlHost     string `json:"growl_host"`
 }
 
+const schemaVersion = "1"
+
 type Store struct {
 	db   *sql.DB
 	kind string // sqlite | postgres | mysql
@@ -95,9 +97,13 @@ func OpenStore(cfg *Config) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{db: db, kind: kind}
-	if err := s.migrate(); err != nil {
-		db.Close()
-		return nil, err
+	// Migrating costs several statements; do it once and remember.
+	if v, ok := s.getSetting("schema"); !ok || v != schemaVersion {
+		if err := s.migrate(); err != nil {
+			db.Close()
+			return nil, err
+		}
+		_ = s.setSetting("schema", schemaVersion)
 	}
 	return s, nil
 }

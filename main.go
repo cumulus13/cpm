@@ -36,6 +36,10 @@ func run(args []string) int {
 			return cmdToken(ui, cfg, args[1:])
 		case "user":
 			return cmdUser(ui, cfg, args[1:])
+		case "__record":
+			return cmdRecord(cfg, args[1:])
+		case "tray":
+			return cmdTray(ui, cfg, args[1:])
 		case "version":
 			fmt.Printf("cpm %s (%s/%s, %s)\n", version, runtime.GOOS, runtime.GOARCH, runtime.Version())
 			return 0
@@ -70,6 +74,7 @@ func usage(ui *UI) {
   cpm history [-n N] [-q TEXT]     recent copies (local DB or remote server)
   cpm serve [--listen ADDR]        web UI + REST API
   cpm tui [--url U] [--token T]    terminal client for the server
+  cpm tray                         tray icon + server in one process (build with -tags tray)
   cpm token new [NAME]             create an API token (local DB)
   cpm user set NAME PASSWORD       create/update a web user (local DB)
   cpm version
@@ -113,6 +118,7 @@ func cmdCopy(ui *UI, cfg *Config, args []string) int {
 			return 2
 		}
 	}
+	tr := newTrace()
 	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, ui.bad("error:"), err)
@@ -130,17 +136,29 @@ func cmdCopy(ui *UI, cfg *Config, args []string) int {
 	} else if !quiet {
 		fmt.Printf("%s %s\n", ui.ok(ui.icon("📋", "+")+" copied"), ui.hi(out))
 	}
+	tr.mark("clipboard")
 	if code == 0 && !noHist && cfg.History {
-		if err := record(cfg, out, noNotify); err != nil && !quiet {
-			fmt.Fprintf(os.Stderr, "%s history: %v\n", ui.warn(ui.icon("⚠", "!")), err)
+		e := newEntry(out)
+		// Default: hand history + Growl to a detached child so the CLI returns
+		// immediately. CPM_SYNC=1 runs them inline (errors are then shown).
+		if os.Getenv("CPM_SYNC") == "" && spawnRecord(e, noNotify) == nil {
+			tr.mark("spawn")
+		} else {
+			if err := record(cfg, e, noNotify, tr); err != nil && !quiet {
+				fmt.Fprintf(os.Stderr, "%s history: %v\n", ui.warn(ui.icon("⚠", "!")), err)
+			}
+			tr.mark("record")
 		}
 	}
 	return code
 }
 
-func record(cfg *Config, text string, noNotify bool) error {
+func newEntry(text string) Entry {
 	host, _ := os.Hostname()
-	e := Entry{Text: text, Kind: "path", Host: host, OS: runtime.GOOS, Source: "cli", CreatedAt: time.Now().Unix()}
+	return Entry{Text: text, Kind: "path", Host: host, OS: runtime.GOOS, Source: "cli", CreatedAt: time.Now().Unix()}
+}
+
+func record(cfg *Config, e Entry, noNotify bool, tr *trace) error {
 	if cfg.Remote.URL != "" { // server stores and notifies
 		return NewClient(cfg.Remote.URL, cfg.Remote.Token).Add(e)
 	}
@@ -149,16 +167,17 @@ func record(cfg *Config, text string, noNotify bool) error {
 		return err
 	}
 	defer st.Close()
+	tr.mark("open-db")
 	if err := st.Add(e); err != nil {
 		return err
 	}
-	if set := st.LoadSettings(cfg); set.GrowlEnabled && !noNotify {
-		done := make(chan struct{})
-		go func() { _ = NewGrowl(cfg, set.GrowlHost).Notify("cpm: copied", text); close(done) }()
-		select {
-		case <-done:
-		case <-time.After(1500 * time.Millisecond):
-		}
+	tr.mark("insert")
+	set := st.LoadSettings(cfg)
+	tr.mark("settings")
+	if set.GrowlEnabled && !noNotify {
+		err := NewGrowl(cfg, set.GrowlHost).Notify("cpm: copied", e.Text)
+		tr.mark("growl")
+		return err
 	}
 	return nil
 }

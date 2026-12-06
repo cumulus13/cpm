@@ -1,0 +1,16 @@
+#!/sbin/openrc-run
+# Alpine / Gentoo. Install: cp cpm /etc/init.d/cpm && chmod +x /etc/init.d/cpm
+#   rc-update add cpm default && rc-service cpm start
+description="cpm clipboard manager server"
+command="/usr/local/bin/cpm"
+command_args="serve"
+command_background=true
+command_user="cpm:cpm"           # adduser -S -D -H cpm
+pidfile="/run/cpm.pid"
+output_log="/var/log/cpm.log"
+error_log="/var/log/cpm.log"
+export CPM_HOME="/var/lib/cpm"
+
+depend() { need net; }
+
+start_pre() { checkpath -d -o cpm:cpm /var/lib/cpm; checkpath -f -o cpm:cpm /var/log/cpm.log; }

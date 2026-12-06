@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Server as a LaunchAgent. Install:
+  cp com.cumulus13.cpm.plist ~/Library/LaunchAgents/
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.cumulus13.cpm.plist
+  Remove: launchctl bootout gui/$(id -u)/com.cumulus13.cpm -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.cumulus13.cpm</string>
+  <key>ProgramArguments</key><array><string>/usr/local/bin/cpm</string><string>serve</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/tmp/cpm.out.log</string>
+  <key>StandardErrorPath</key><string>/tmp/cpm.err.log</string>
+</dict>
+</plist>

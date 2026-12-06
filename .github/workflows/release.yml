@@ -3,7 +3,32 @@ on:
   push: { tags: ["v*"] }
 permissions: { contents: write, packages: write }
 jobs:
+  tray:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest,  goos: linux,   goarch: amd64, cgo: "0", flags: "",              ext: "" }
+          - { os: ubuntu-latest,  goos: linux,   goarch: arm64, cgo: "0", flags: "",              ext: "" }
+          - { os: windows-latest, goos: windows, goarch: amd64, cgo: "0", flags: "-H=windowsgui", ext: ".exe" }
+          - { os: macos-latest,   goos: darwin,  goarch: arm64, cgo: "1", flags: "",              ext: "" }
+          - { os: macos-13,       goos: darwin,  goarch: amd64, cgo: "1", flags: "",              ext: "" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: go mod tidy
+      - run: go build -tags tray -ldflags "-s -w -X main.version=${{ github.ref_name }} ${{ matrix.flags }}" -o cpm-tray-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }} .
+        env:
+          CGO_ENABLED: ${{ matrix.cgo }}
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tray-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: cpm-tray-*
   release:
+    needs: tray
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,6 +38,11 @@ jobs:
       - run: go mod tidy
       - run: make test
       - run: make dist VERSION=${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tray-*
+          path: dist
+          merge-multiple: true
       - run: cd dist && sha256sum * > SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:

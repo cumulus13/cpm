@@ -21,6 +21,9 @@ func pipeTo(text string, name string, args ...string) error {
 // CopyClipboard copies text using the best backend for the platform and
 // falls back to an OSC 52 terminal escape (works over SSH and in Termux).
 func CopyClipboard(text string) error {
+	if err := nativeClipboard(text); err == nil {
+		return nil
+	}
 	var err error
 	switch {
 	case os.Getenv("TERMUX_VERSION") != "" || have("termux-clipboard-set"):

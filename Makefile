@@ -2,7 +2,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 export CGO_ENABLED=0
 
-.PHONY: build test dist clean
+.PHONY: build test dist tray dist-tray clean
 build:
 	go build -ldflags "$(LDFLAGS)" -o cpm .
 test:
@@ -14,5 +14,12 @@ dist:
 	  ext=""; [ $$os = windows ] && ext=.exe; name=cpm-$$os-$$arch$${arm:+v$$arm}; \
 	  echo $$name; GOOS=$$os GOARCH=$$arch GOARM=$$arm go build -ldflags "$(LDFLAGS)" -o dist/$$name$$ext . || exit 1; \
 	done
+tray: # native tray build (macOS needs CGO and must be built on macOS)
+	CGO_ENABLED=$(if $(filter Darwin,$(shell uname -s)),1,0) go build -tags tray -ldflags "$(LDFLAGS)" -o cpm-tray .
+dist-tray: # Linux + Windows tray builds (macOS: build on a Mac)
+	@mkdir -p dist
+	GOOS=linux GOARCH=amd64 go build -tags tray -ldflags "$(LDFLAGS)" -o dist/cpm-tray-linux-amd64 .
+	GOOS=linux GOARCH=arm64 go build -tags tray -ldflags "$(LDFLAGS)" -o dist/cpm-tray-linux-arm64 .
+	GOOS=windows GOARCH=amd64 go build -tags tray -ldflags "$(LDFLAGS) -H=windowsgui" -o dist/cpm-tray-windows-amd64.exe .
 clean:
 	rm -rf dist cpm cpm.exe

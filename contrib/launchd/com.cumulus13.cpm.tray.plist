@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Tray app (includes the server) started at login. Use INSTEAD of com.cumulus13.cpm.plist.
+  Needs the tray build: cpm-tray-darwin-*. Install the same way as the server plist. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.cumulus13.cpm.tray</string>
+  <key>ProgramArguments</key><array><string>/usr/local/bin/cpm</string><string>tray</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+</dict>
+</plist>
