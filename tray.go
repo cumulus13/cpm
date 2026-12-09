@@ -11,8 +11,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
-	"sync"
 	"time"
 
 	"fyne.io/systray"
@@ -22,8 +20,6 @@ func init() {
 	runtime.LockOSThread() // GUI toolkits on macOS need the main thread
 	trayDefault = true
 }
-
-const recentSlots = 5
 
 // trayIcon returns PNG, or on Windows an ICO container wrapping the PNG (Vista+).
 func trayIcon() []byte {
@@ -103,85 +99,36 @@ func trayReady(cfg *Config, st *Store, url string) {
 
 	open := systray.AddMenuItem("Open web UI", url)
 	systray.AddSeparator()
-	hdr := systray.AddMenuItem("Recent copies (click to copy)", "")
-	hdr.Disable()
-	slots := make([]*systray.MenuItem, recentSlots)
-	for i := range slots {
-		slots[i] = systray.AddMenuItem("-", "")
-		slots[i].Hide()
-	}
-	systray.AddSeparator()
-	growl := systray.AddMenuItemCheckbox("Growl notifications", "", st.LoadSettings(cfg).GrowlEnabled)
+	set := st.LoadSettings(cfg)
+	monitor := systray.AddMenuItemCheckbox("Monitor clipboard (record everything)", "", set.MonitorEnabled)
+	growl := systray.AddMenuItemCheckbox("Growl notifications", "", set.GrowlEnabled)
 	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quit", "")
 
-	var mu sync.Mutex
-	var recent []Entry
-	for i := range slots {
-		i := i
-		go func() {
-			for range slots[i].ClickedCh {
-				mu.Lock()
-				var text string
-				if i < len(recent) {
-					text = recent[i].Text
-				}
-				mu.Unlock()
-				if text != "" {
-					_ = CopyClipboard(text)
-				}
+	toggle := func(item *systray.MenuItem, flip func(*Settings) bool) {
+		for range item.ClickedCh {
+			cur := st.LoadSettings(cfg)
+			on := flip(&cur)
+			if err := st.SaveSettings(cur); err != nil {
+				logRecordErr(err)
+				continue
 			}
-		}()
+			if on {
+				item.Check()
+			} else {
+				item.Uncheck()
+			}
+		}
 	}
+	go toggle(monitor, func(s *Settings) bool { s.MonitorEnabled = !s.MonitorEnabled; return s.MonitorEnabled })
+	go toggle(growl, func(s *Settings) bool { s.GrowlEnabled = !s.GrowlEnabled; return s.GrowlEnabled })
 	go func() {
 		for range open.ClickedCh {
 			openURL(url)
 		}
 	}()
 	go func() {
-		for range growl.ClickedCh {
-			set := st.LoadSettings(cfg)
-			set.GrowlEnabled = !set.GrowlEnabled
-			if err := st.SaveSettings(set); err != nil {
-				logRecordErr(err)
-				continue
-			}
-			if set.GrowlEnabled {
-				growl.Check()
-			} else {
-				growl.Uncheck()
-			}
-		}
-	}()
-	go func() {
 		<-quit.ClickedCh
 		systray.Quit()
-	}()
-	go func() {
-		sig := ""
-		for {
-			items, _, err := st.List(Query{Page: 1, Per: recentSlots})
-			if err == nil {
-				ns := fmt.Sprint(len(items))
-				for _, e := range items {
-					ns += fmt.Sprintf("|%d", e.ID)
-				}
-				if ns != sig {
-					sig = ns
-					mu.Lock()
-					recent = items
-					mu.Unlock()
-					for i, s := range slots {
-						if i < len(items) {
-							s.SetTitle(trunc(strings.TrimSpace(items[i].Text), 60))
-							s.Show()
-						} else {
-							s.Hide()
-						}
-					}
-				}
-			}
-			time.Sleep(2 * time.Second)
-		}
 	}()
 }

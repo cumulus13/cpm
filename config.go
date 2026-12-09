@@ -38,6 +38,14 @@ type Config struct {
 		Icon    string `json:"icon"` // PNG path; empty = embedded cpm.png
 	} `json:"growl"`
 
+	Monitor struct { // record everything copied on this machine, by any application
+		Enabled     bool   `json:"enabled"`
+		IntervalMS  int    `json:"interval_ms"`  // poll interval; non-Windows is floored at 1000
+		MaxBytes    int    `json:"max_bytes"`    // longer text is skipped (0 = no limit)
+		IgnoreRegex string `json:"ignore_regex"` // matching text is never recorded
+		Notify      bool   `json:"notify"`       // Growl notification per recorded item
+	} `json:"monitor"`
+
 	Retention struct {
 		Days       int `json:"days"`        // 0 = keep forever
 		MaxEntries int `json:"max_entries"` // 0 = unlimited
@@ -49,6 +57,8 @@ func DefaultConfig() *Config {
 	c.DB.Driver = "sqlite"
 	c.Server.Listen = "127.0.0.1:8787"
 	c.Growl.Host = "127.0.0.1:23053"
+	c.Monitor.IntervalMS = 500
+	c.Monitor.MaxBytes = 262144
 	c.Retention.Days = 90
 	return c
 }

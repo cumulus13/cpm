@@ -66,6 +66,8 @@ code{background:var(--ac2);padding:2px 6px;border-radius:6px;word-break:break-al
   <label>Retention (days, 0 = forever)</label><input id="sd" type="number" min="0">
   <label>Max entries (0 = unlimited)</label><input id="sm" type="number" min="0">
   <label><input type="checkbox" id="sg"> Growl notifications</label>
+  <label><input type="checkbox" id="smon"> Monitor mode: record everything copied on this machine</label>
+  <p class="mut" style="margin:0">Text only, by any application (source “monitor”). This will capture sensitive text too; password managers that flag their copies are skipped on Windows. Filter with <code>monitor.ignore_regex</code>.</p>
   <label>Growl host</label><input id="sh" placeholder="127.0.0.1:23053">
   <p><button class="p" id="ss">Save</button> <span id="sok" class="ok"></span></p>
   <p class="mut">Pinned entries are never pruned. Pruning runs hourly.</p></div></section>
@@ -112,8 +114,8 @@ async function loadStats(){const s=await api('GET','/api/stats');const kb=(s.byt
   const mx=Math.max(1,...s.days.map(d=>d.count));$('#bars').innerHTML=s.days.map(d=>`<div style="height:${d.count/mx*100}%" title="${d.day}: ${d.count}"><span>${d.count||''}</span></div>`).join('');
   const list=o=>Object.entries(o).map(([k,v])=>`<div class="row" style="justify-content:space-between;margin:6px 0"><span>${esc(k)||'—'}</span><b>${v}</b></div>`).join('')||'<p class="mut">none</p>';
   $('#srcs').innerHTML=list(s.sources);$('#hosts').innerHTML=list(s.hosts)}
-async function loadSettings(){const s=await api('GET','/api/settings');$('#sd').value=s.retention_days;$('#sm').value=s.max_entries;$('#sg').checked=s.growl_enabled;$('#sh').value=s.growl_host;$('#sok').textContent=''}
-$('#ss').onclick=async()=>{try{await api('PUT','/api/settings',{retention_days:+$('#sd').value,max_entries:+$('#sm').value,growl_enabled:$('#sg').checked,growl_host:$('#sh').value});$('#sok').textContent='Saved'}catch(e){$('#sok').textContent=e.message}};
+async function loadSettings(){const s=await api('GET','/api/settings');$('#sd').value=s.retention_days;$('#sm').value=s.max_entries;$('#sg').checked=s.growl_enabled;$('#smon').checked=s.monitor_enabled;$('#sh').value=s.growl_host;$('#sok').textContent=''}
+$('#ss').onclick=async()=>{try{await api('PUT','/api/settings',{retention_days:+$('#sd').value,max_entries:+$('#sm').value,growl_enabled:$('#sg').checked,monitor_enabled:$('#smon').checked,growl_host:$('#sh').value});$('#sok').textContent='Saved'}catch(e){$('#sok').textContent=e.message}};
 async function loadTokens(){const t=await api('GET','/api/tokens');$('#trows').innerHTML=t.map(x=>`<tr><td>${esc(x.name)}</td><td class="mut">${new Date(x.created_at*1e3).toLocaleString()}</td><td><button data-i="${x.id}">Revoke</button></td></tr>`).join('')||'<tr><td class="mut">No tokens</td></tr>'}
 $('#tc').onclick=async()=>{const r=await api('POST','/api/tokens',{name:$('#tn').value});$('#tnew').innerHTML='Copy it now, it is shown once: <code>'+esc(r.token)+'</code>';loadTokens()};
 $('#trows').onclick=async e=>{const b=e.target.closest('button');if(b&&confirm('Revoke token?')){await api('DELETE','/api/tokens/'+b.dataset.i);loadTokens()}};

@@ -54,9 +54,24 @@ cpm config set remote.token cpm_...
 
 See [docs/API.md](docs/API.md).
 
+## Monitor mode
+
+Records **everything copied on the machine**, by any application (text only), as entries with source `monitor`.
+Off by default. Enable with `cpm config set monitor.enabled true`, the tray menu, or the web Settings tab (switchable
+at runtime while `cpm serve`/`cpm tray` runs); or run `cpm monitor` in the foreground (it also works against `remote.url`).
+
+- Windows: change detection through the clipboard sequence number and reading through the Win32 API: no polling cost
+  while nothing changes, no external process. Copies flagged by password managers (`ExcludeClipboardContentFromMonitorProcessing`,
+  `Clipboard Viewer Ignore`) are skipped.
+- Linux/macOS/Termux: polls every >= 1 s through `wl-paste`/`xclip`/`xsel`/`pbpaste`/`termux-clipboard-get` (a process per poll).
+- What was on the clipboard when monitoring started is not recorded; consecutive duplicates and cpm's own copies are not duplicated.
+- Settings: `monitor.interval_ms`, `monitor.max_bytes` (longer text is skipped), `monitor.ignore_regex`, `monitor.notify` (Growl per item).
+- Privacy: this captures anything you copy, including secrets. Retention (`retention.days`, `retention.max_entries`) still applies; use `ignore_regex`
+  for patterns you never want stored. The tray deliberately does not list clipboard contents; browse them in the web UI or `cpm tui`.
+
 ## Tray and services
 
-`cpm tray` (or just running the tray build, e.g. `cpm-tray.exe`, with no arguments) runs the server plus a tray icon (recent copies, open web UI, Growl toggle). It needs the tray build
+`cpm tray` (or just running the tray build, e.g. `cpm-tray.exe`, with no arguments) runs the server plus a tray icon (open web UI, monitor toggle, Growl toggle; it never lists clipboard contents). It needs the tray build
 (`make tray`, or the `cpm-tray-*` release assets). `cpm autostart enable` starts it at login (registry Run key on Windows, XDG autostart on Linux, LaunchAgent on macOS). Install `cpm serve`/`cpm tray` as a service on Linux, macOS,
 Windows, FreeBSD and Termux: see [docs/SERVICE.md](docs/SERVICE.md).
 

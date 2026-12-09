@@ -345,6 +345,7 @@ func serveMain(ctx context.Context, cfg *Config, listen string, st *Store) error
 	srv := NewServer(cfg, st)
 	go srv.worker(ctx)
 	go srv.pruner(ctx)
+	startLocalMonitor(ctx, cfg, st, srv)
 	hs := &http.Server{Addr: listen, Handler: srv.routes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()

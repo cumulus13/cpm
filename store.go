@@ -45,10 +45,11 @@ type Stats struct {
 }
 
 type Settings struct {
-	RetentionDays int    `json:"retention_days"`
-	MaxEntries    int    `json:"max_entries"`
-	GrowlEnabled  bool   `json:"growl_enabled"`
-	GrowlHost     string `json:"growl_host"`
+	RetentionDays  int    `json:"retention_days"`
+	MaxEntries     int    `json:"max_entries"`
+	GrowlEnabled   bool   `json:"growl_enabled"`
+	GrowlHost      string `json:"growl_host"`
+	MonitorEnabled bool   `json:"monitor_enabled"`
 }
 
 const schemaVersion = "1"
@@ -351,7 +352,7 @@ func (s *Store) setSetting(k, v string) error {
 }
 
 func (s *Store) LoadSettings(cfg *Config) Settings {
-	st := Settings{cfg.Retention.Days, cfg.Retention.MaxEntries, cfg.Growl.Enabled, cfg.Growl.Host}
+	st := Settings{cfg.Retention.Days, cfg.Retention.MaxEntries, cfg.Growl.Enabled, cfg.Growl.Host, cfg.Monitor.Enabled}
 	if v, ok := s.getSetting("retention_days"); ok {
 		st.RetentionDays, _ = strconv.Atoi(v)
 	}
@@ -364,15 +365,19 @@ func (s *Store) LoadSettings(cfg *Config) Settings {
 	if v, ok := s.getSetting("growl_host"); ok {
 		st.GrowlHost = v
 	}
+	if v, ok := s.getSetting("monitor_enabled"); ok {
+		st.MonitorEnabled = v == "true"
+	}
 	return st
 }
 
 func (s *Store) SaveSettings(st Settings) error {
 	for k, v := range map[string]string{
-		"retention_days": strconv.Itoa(st.RetentionDays),
-		"max_entries":    strconv.Itoa(st.MaxEntries),
-		"growl_enabled":  strconv.FormatBool(st.GrowlEnabled),
-		"growl_host":     st.GrowlHost,
+		"retention_days":  strconv.Itoa(st.RetentionDays),
+		"max_entries":     strconv.Itoa(st.MaxEntries),
+		"growl_enabled":   strconv.FormatBool(st.GrowlEnabled),
+		"growl_host":      st.GrowlHost,
+		"monitor_enabled": strconv.FormatBool(st.MonitorEnabled),
 	} {
 		if err := s.setSetting(k, v); err != nil {
 			return err
@@ -465,4 +470,21 @@ func (s *Store) ListTokens() ([]TokenInfo, error) {
 func (s *Store) DeleteToken(id int64) error {
 	_, err := s.db.Exec(s.q("DELETE FROM tokens WHERE id = ? AND name NOT LIKE 'session:%'"), id)
 	return err
+}
+
+// MonitorEnabled is a cheap single-key read used by the monitor loop.
+func (s *Store) MonitorEnabled(cfg *Config) bool {
+	if v, ok := s.getSetting("monitor_enabled"); ok {
+		return v == "true"
+	}
+	return cfg.Monitor.Enabled
+}
+
+// Latest returns the newest entry, if any.
+func (s *Store) Latest() (Entry, bool) {
+	items, _, err := s.List(Query{Page: 1, Per: 1})
+	if err != nil || len(items) == 0 {
+		return Entry{}, false
+	}
+	return items[0], true
 }
