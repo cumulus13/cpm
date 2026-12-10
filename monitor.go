@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -25,6 +26,41 @@ type monitorOpts struct {
 	enabled    func() bool                             // nil = always on
 	onRecorded func(Entry)
 	every      time.Duration // 0 = derive from config
+
+	readFn func() (string, bool, error) // nil = platform reader (tests inject fakes)
+	seqFn  func() (uint64, bool)
+
+	supMu   sync.Mutex
+	supText string
+	supTill time.Time
+}
+
+func (o *monitorOpts) readClipboard() (string, bool, error) {
+	if o.readFn != nil {
+		return o.readFn()
+	}
+	return readClip()
+}
+
+func (o *monitorOpts) clipSequence() (uint64, bool) {
+	if o.seqFn != nil {
+		return o.seqFn()
+	}
+	return clipSeq()
+}
+
+// suppress marks text as set by cpm itself (applied from another device) so the monitor does
+// not record it again and bounce it back to the network.
+func (o *monitorOpts) suppress(text string) {
+	o.supMu.Lock()
+	o.supText, o.supTill = text, time.Now().Add(10*time.Second)
+	o.supMu.Unlock()
+}
+
+func (o *monitorOpts) suppressed(text string) bool {
+	o.supMu.Lock()
+	defer o.supMu.Unlock()
+	return text == o.supText && time.Now().Before(o.supTill)
 }
 
 type monState struct {
@@ -45,6 +81,9 @@ func (o *monitorOpts) interval() time.Duration {
 	if runtime.GOOS != "windows" && ms < 1000 {
 		ms = 1000 // each poll spawns the platform's clipboard reader
 	}
+	if os.Getenv("TERMUX_VERSION") != "" && ms < 3000 {
+		ms = 3000 // every poll goes through the Termux:API app
+	}
 	return time.Duration(ms) * time.Millisecond
 }
 
@@ -54,11 +93,11 @@ func (o *monitorOpts) step(s *monState, enabled bool, ignore *regexp.Regexp) {
 		s.primed = false
 		return
 	}
-	seq, hasSeq := clipSeq()
+	seq, hasSeq := o.clipSequence()
 	if hasSeq && s.primed && seq == s.lastSeq {
 		return
 	}
-	text, skip, err := readClip()
+	text, skip, err := o.readClipboard()
 	if err != nil {
 		if msg := err.Error(); msg != s.lastErr {
 			s.lastErr = msg
@@ -69,6 +108,10 @@ func (o *monitorOpts) step(s *monState, enabled bool, ignore *regexp.Regexp) {
 	s.lastErr, s.lastSeq = "", seq
 	if skip { // the source asked not to be recorded (password managers)
 		s.primed, s.lastText = true, ""
+		return
+	}
+	if o.suppressed(text) {
+		s.primed, s.lastText = true, text
 		return
 	}
 	if !s.primed { // what was already on the clipboard when monitoring began is not recorded
@@ -169,18 +212,22 @@ func growlSender(cfg *Config, st *Store) func(Entry) {
 func startLocalMonitor(ctx context.Context, cfg *Config, st *Store, srv *Server) {
 	o := &monitorOpts{
 		cfg: cfg,
-		add: st.Add,
+		add: func(e Entry) error {
+			_, err := st.Insert(e)
+			if err == nil {
+				srv.hub.Kick()
+			}
+			return err
+		},
 		recent: func() (string, int64, bool) {
 			e, ok := st.Latest()
 			return e.Text, e.CreatedAt, ok
 		},
-		enabled:    func() bool { return st.MonitorEnabled(cfg) },
-		onRecorded: nil,
-	}
-	notify := asyncNotifier(ctx, growlSender(cfg, st))
-	o.onRecorded = func(e Entry) {
-		srv.invalidate()
-		notify(e) // every newly recorded (de-duplicated) clipboard item
+		enabled: func() bool { return st.MonitorEnabled(cfg) },
+		onRecorded: func(e Entry) {
+			srv.invalidate()
+			srv.notify(e) // every newly recorded (de-duplicated) clipboard item
+		},
 	}
 	go o.run(ctx)
 }
@@ -193,7 +240,11 @@ func cmdMonitor(ui *UI, cfg *Config, args []string) int {
 	}
 	o := &monitorOpts{cfg: cfg}
 	if cfg.Remote.URL != "" {
-		c := NewClient(cfg.Remote.URL, cfg.Remote.Token)
+		c, err := NewClientTLS(cfg, cfg.Remote.URL, cfg.Remote.Token)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, ui.bad("error:"), err)
+			return 1
+		}
 		o.add = c.Add
 	} else {
 		st, err := OpenStore(cfg)

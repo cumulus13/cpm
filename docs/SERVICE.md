@@ -11,9 +11,10 @@ Two ways to run the server:
 The CLI (`cpm path`) never needs a running service: it writes to the DB itself (or to `remote.url`).
 Service files live in [`contrib/`](../contrib). They are provided as-is; paths assume the binary is in
 `/usr/local/bin` (or `~/.local/bin` for user units), adjust as needed. First run prints (or logs) the admin password;
-change it with `cpm user set admin NEWPASSWORD`. The server listens on `127.0.0.1:8787` by default; to expose it
-use `cpm config set server.listen 0.0.0.0:8787` and put it behind HTTPS (`server.tls_cert` / `server.tls_key` or a
-reverse proxy). The login is rate-limited but there is no other hardening.
+change it with `cpm user set admin NEWPASSWORD`. The server listens on `127.0.0.1:8787` by default. To expose it run `cpm tls init`, then
+`cpm config set server.listen 0.0.0.0:8787` (a non-loopback listener without TLS is refused unless `server.allow_plain_http`
+is set for a TLS-terminating reverse proxy). The login is rate-limited but there is no other hardening.
+Devices that only share their clipboard run `cpm sync` (see [SYNC.md](SYNC.md); `cpm autostart enable --sync`, or `contrib/systemd/cpm-sync.user.service`).
 
 ## Linux (systemd)
 

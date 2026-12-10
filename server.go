@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -22,9 +23,11 @@ import (
 var indexHTML []byte
 
 type Server struct {
-	cfg   *Config
-	st    *Store
-	queue chan Entry
+	cfg    *Config
+	st     *Store
+	queue  chan Entry
+	hub    *Hub
+	notify func(Entry) // Growl for items that arrive through the server; replaced in serveMain
 
 	mu       sync.Mutex
 	stats    Stats
@@ -33,7 +36,7 @@ type Server struct {
 }
 
 func NewServer(cfg *Config, st *Store) *Server {
-	return &Server{cfg: cfg, st: st, queue: make(chan Entry, 1024), failures: map[string][]time.Time{}}
+	return &Server{cfg: cfg, st: st, queue: make(chan Entry, 1024), hub: NewHub(st), notify: func(Entry) {}, failures: map[string][]time.Time{}}
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -127,6 +130,7 @@ func (s *Server) routes() http.Handler {
 			return
 		}
 		s.invalidate()
+		s.hub.Kick()
 		writeJSON(w, 200, map[string]bool{"ok": true})
 	}))
 	m.HandleFunc("POST /api/entries/{id}/pin", s.auth(func(w http.ResponseWriter, r *http.Request, _ string) {
@@ -143,9 +147,13 @@ func (s *Server) routes() http.Handler {
 			httpErr(w, 500, err.Error())
 			return
 		}
+		s.hub.Kick()
 		writeJSON(w, 200, map[string]bool{"ok": true})
 	}))
 	m.HandleFunc("GET /api/stats", s.auth(s.getStats))
+	m.HandleFunc("GET /api/sync", s.auth(s.syncPull))
+	m.HandleFunc("POST /api/sync", s.auth(s.syncPush))
+	m.HandleFunc("GET /api/ws", s.wsHandler)
 	m.HandleFunc("GET /api/settings", s.auth(func(w http.ResponseWriter, r *http.Request, _ string) {
 		writeJSON(w, 200, s.st.LoadSettings(s.cfg))
 	}))
@@ -249,7 +257,7 @@ func parseDay(v string, end bool) int64 {
 
 func (s *Server) listEntries(w http.ResponseWriter, r *http.Request, _ string) {
 	v := r.URL.Query()
-	q := Query{Q: v.Get("q"), Source: v.Get("source"), Host: v.Get("host"), Kind: v.Get("kind"),
+	q := Query{Q: v.Get("q"), Source: v.Get("source"), Host: v.Get("host"), Kind: v.Get("kind"), Device: v.Get("device"),
 		From: parseDay(v.Get("from"), false), To: parseDay(v.Get("to"), true),
 		Pinned: v.Get("pinned") == "1", Page: intParam(r, "page", 1), Per: intParam(r, "per", 25)}
 	items, total, err := s.st.List(q)
@@ -266,7 +274,7 @@ func (s *Server) addEntry(w http.ResponseWriter, r *http.Request, _ string) {
 		httpErr(w, 400, "body must be JSON with non-empty text (max 1 MiB)")
 		return
 	}
-	e.ID, e.Pinned, e.CreatedAt = 0, false, time.Now().Unix()
+	e.ID, e.Pinned, e.Deleted, e.CreatedAt = 0, false, false, time.Now().Unix()
 	select {
 	case s.queue <- e:
 		writeJSON(w, http.StatusAccepted, map[string]bool{"queued": true})
@@ -298,16 +306,14 @@ func (s *Server) worker(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case e := <-s.queue:
-			if err := s.st.Add(e); err != nil {
+			stored, err := s.st.Insert(e)
+			if err != nil {
 				log.Printf("queue: store: %v", err)
 				continue
 			}
 			s.invalidate()
-			if set := s.st.LoadSettings(s.cfg); set.GrowlEnabled {
-				if err := NewGrowl(s.cfg, set.GrowlHost).Notify("cpm: copied", e.Text); err != nil {
-					log.Printf("growl: %v", err)
-				}
-			}
+			s.hub.Kick()
+			s.notify(stored)
 		}
 	}
 }
@@ -342,11 +348,17 @@ func ensureAdmin(st *Store) (string, error) {
 
 // serveMain runs the HTTP server, ingest worker and pruner until ctx is done.
 func serveMain(ctx context.Context, cfg *Config, listen string, st *Store) error {
+	if err := checkListenSafety(cfg, listen); err != nil {
+		return err
+	}
 	srv := NewServer(cfg, st)
+	srv.notify = asyncNotifier(ctx, growlSender(cfg, st))
+	go srv.hub.Run(ctx)
 	go srv.worker(ctx)
 	go srv.pruner(ctx)
 	startLocalMonitor(ctx, cfg, st, srv)
-	hs := &http.Server{Addr: listen, Handler: srv.routes(), ReadHeaderTimeout: 10 * time.Second}
+	hs := &http.Server{Addr: listen, Handler: srv.routes(), ReadHeaderTimeout: 10 * time.Second,
+		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12}}
 	go func() {
 		<-ctx.Done()
 		sc, c := context.WithTimeout(context.Background(), 5*time.Second)

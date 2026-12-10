@@ -100,7 +100,7 @@ async function load(silent){const p=new URLSearchParams({page,per:$('#per').valu
   if(silent&&(ns===sig||page>1)){paint(r);return}  /* live: skip re-render when unchanged; on page>1 only refresh counters */
   sig=ns;paint(r);
   $('#rows').innerHTML=r.items.map(e=>`<tr><td>${e.pinned?'📌':''}</td><td class="mut" style="white-space:nowrap">${new Date(e.created_at*1e3).toLocaleString()}</td>
-  <td class="t">${esc(e.text)}</td><td class="mut">${esc(e.source)}<br>${esc(e.host)}</td>
+  <td class="t">${esc(e.text)}</td><td class="mut">${esc(e.source)}<br>${esc(e.device||e.host)}</td>
   <td style="white-space:nowrap"><button data-a="copy" data-i="${e.id}" title="Copy">⧉</button> <button data-a="pin" data-i="${e.id}" data-p="${e.pinned?0:1}" title="Pin">📌</button> <button data-a="del" data-i="${e.id}" title="Delete">🗑</button></td></tr>`).join('')||'<tr><td colspan=5 class="mut">No entries</td></tr>';
   window._items=Object.fromEntries(r.items.map(e=>[e.id,e]))}
 $('#rows').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.i;

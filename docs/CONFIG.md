@@ -12,7 +12,10 @@ Edit with `cpm config set KEY VALUE` (dotted keys).
 | `db.dsn` | *(empty)* | empty = `<config dir>/cpm.db`; sqlite takes a file path |
 | `server.listen` | `127.0.0.1:8787` | |
 | `server.tls_cert`, `server.tls_key` | | enable HTTPS when both set |
-| `remote.url`, `remote.token` | | send copies to a server instead of the local DB |
+| `remote.url`, `remote.token` | | send copies to a server instead of the local DB; also what `cpm sync`/tray client use |
+| `remote.ca_file`, `remote.tls_fingerprint` | | trust an extra CA / pin the server certificate (sha256 hex, from `cpm tls init`) |
+| `server.allow_plain_http` | `false` | allow a non-loopback listener without TLS (only behind a TLS-terminating reverse proxy) |
+| `sync.apply_remote`, `sync.device`, `sync.max_bytes` | `true`, hostname, `262144` | see SYNC.md |
 | `growl.enabled`, `growl.host` | `false`, `127.0.0.1:23053` | initial values; web settings override |
 | `growl.icon` | *(empty)* | PNG path; empty = embedded `assets/cpm.png` |
 | `monitor.enabled` | `false` | record everything copied (see README, Monitor mode); runtime value in the DB overrides |

@@ -84,6 +84,13 @@ written to `<config dir>/record.log`. Debug timings with `CPM_TRACE=1 cpm ...`; 
 On Windows the clipboard is set through the Win32 API (no external process). On Termux the clipboard goes through the
 Termux:API app, which is inherently slower (a few hundred ms) and outside cpm's control.
 
+## Troubleshooting
+
+- Windows: if some application cannot copy, quit `cpm-tray` (a process exit always releases the clipboard) and check
+  `<config dir>/record.log` (`cpm config path`) for `CloseClipboard failed` / `clipboard is busy` lines.
+- `cpm` never reports a copy that did not happen: on Windows a failed clipboard write is an error (no OSC 52 fallback).
+- Background failures (history, sync, monitor) are in `record.log`; `CPM_TRACE=1` / `CPM_SYNC=1` debug the CLI.
+
 ## Terminal UI
 
 ```sh
@@ -94,9 +101,18 @@ cpm tui --url http://server:8787 --token cpm_...
 Commands: `n`/`p` page, `/text` search, `s SRC` source filter, `k` pinned only, `c ID` copy, `d ID` delete,
 `t ID` pin/unpin, `v ID` view, `r` refresh, `q` quit. Line-based on purpose: no raw-mode dependency, works on every platform.
 
+## Share the clipboard between devices
+
+`cpm sync` (or the tray build with `remote.url` set) connects to a cpm server over a WebSocket (wss) and shares text
+copies live between all your devices (Windows, Linux, macOS, Termux...). TLS: `cpm tls init` (self-signed + pinning) or any
+real certificate/reverse proxy. Setup, protocol, security notes and the mobile-app API: [docs/SYNC.md](docs/SYNC.md).
+
 ## Database and retention
 
-Default: SQLite file in the config dir (pure Go driver). Others:
+Default: SQLite file in the config dir (pure Go driver, no CGO). The schema is created and upgraded automatically on
+startup (versioned migrations; databases from earlier versions are upgraded in place). The same test suite passes on
+SQLite, PostgreSQL 16 and MariaDB 10.11; CockroachDB (via `postgres`) is untested. DuckDB is not supported: its Go driver needs
+CGO, which would break the static cross-platform builds. Others:
 
 ```sh
 cpm config set db.driver postgres
@@ -119,6 +135,8 @@ Notifications carry `assets/cpm.png` as icon (sent as a GNTP binary resource). R
 ```sh
 make build   # ./cpm
 make test
+# against a server database:
+CPM_TEST_DRIVER=postgres CPM_TEST_DSN='postgres://u:p@localhost/cpm_test?sslmode=disable' go test ./...
 make dist    # all platforms into dist/
 ```
 

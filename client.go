@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -17,10 +18,23 @@ type Client struct {
 	Base  string
 	Token string
 	http  *http.Client
+	tls   *tls.Config // also used for the sync WebSocket
 }
 
 func NewClient(base, token string) *Client {
 	return &Client{Base: strings.TrimRight(base, "/"), Token: token, http: &http.Client{Timeout: 8 * time.Second}}
+}
+
+// NewClientTLS is NewClient with the TLS settings (CA file / certificate pin) from the config.
+func NewClientTLS(cfg *Config, base, token string) (*Client, error) {
+	tc, err := clientTLS(cfg)
+	if err != nil {
+		return nil, err
+	}
+	c := NewClient(base, token)
+	c.tls = tc
+	c.http.Transport = &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: tc, TLSHandshakeTimeout: 8 * time.Second}
+	return c, nil
 }
 
 func (c *Client) do(method, path string, in, out any) error {
@@ -79,6 +93,7 @@ func (c *Client) List(q Query) ([]Entry, int, error) {
 	set("source", q.Source)
 	set("host", q.Host)
 	set("kind", q.Kind)
+	set("device", q.Device)
 	if q.Pinned {
 		v.Set("pinned", "1")
 	}

@@ -25,12 +25,25 @@ type Config struct {
 		Listen  string `json:"listen"`
 		TLSCert string `json:"tls_cert"`
 		TLSKey  string `json:"tls_key"`
+		// AllowPlainHTTP permits listening on a non-loopback address without TLS
+		// (only sensible behind a reverse proxy that terminates TLS).
+		AllowPlainHTTP bool `json:"allow_plain_http"`
 	} `json:"server"`
 
 	Remote struct { // when URL is set, the CLI posts to a cpm server instead of the local DB
 		URL   string `json:"url"`
 		Token string `json:"token"`
+		// TLS to a remote server: trust an extra CA file, or pin the server certificate
+		// (sha256 hex of the DER certificate, as printed by `cpm tls init`).
+		CAFile      string `json:"ca_file"`
+		Fingerprint string `json:"tls_fingerprint"`
 	} `json:"remote"`
+
+	Sync struct { // `cpm sync` / tray client mode: share the clipboard between devices
+		ApplyRemote bool   `json:"apply_remote"` // put clipboard items from other devices on this clipboard
+		Device      string `json:"device"`       // device name; empty = hostname
+		MaxBytes    int    `json:"max_bytes"`    // larger items are not applied
+	} `json:"sync"`
 
 	Growl struct {
 		Enabled bool   `json:"enabled"`
@@ -58,6 +71,8 @@ func DefaultConfig() *Config {
 	c.Growl.Host = "127.0.0.1:23053"
 	c.Monitor.IntervalMS = 500
 	c.Monitor.MaxBytes = 262144
+	c.Sync.ApplyRemote = true
+	c.Sync.MaxBytes = 262144
 	c.Retention.Days = 90
 	return c
 }
@@ -156,4 +171,16 @@ func (c *Config) SetKey(key, val string) error {
 	}
 	nb, _ := json.Marshal(m)
 	return json.Unmarshal(nb, c)
+}
+
+// DeviceName identifies this machine in sync: sync.device or the hostname.
+func (c *Config) DeviceName() string {
+	if c.Sync.Device != "" {
+		return c.Sync.Device
+	}
+	h, _ := os.Hostname()
+	if h == "" {
+		h = "device"
+	}
+	return h
 }

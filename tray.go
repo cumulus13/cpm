@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"fyne.io/systray"
@@ -51,6 +52,9 @@ func openURL(u string) {
 }
 
 func cmdTray(ui *UI, cfg *Config, args []string) int {
+	if cfg.Remote.URL != "" { // configured as a client of another cpm server: share the clipboard
+		return trayClient(cfg)
+	}
 	st, err := OpenStore(cfg)
 	if err != nil {
 		logRecordErr(fmt.Errorf("tray: %w", err))
@@ -131,4 +135,51 @@ func trayReady(cfg *Config, st *Store, url string) {
 		<-quit.ClickedCh
 		systray.Quit()
 	}()
+}
+
+// trayClient: tray icon + sync agent (no local server or database).
+func trayClient(cfg *Config) int {
+	ag, err := newAgent(cfg)
+	if err != nil {
+		logRecordErr(fmt.Errorf("tray: %w", err))
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	last := ""
+	ag.logf = func(f string, v ...any) { // a GUI build has no console: keep problems in record.log
+		if msg := fmt.Sprintf(f, v...); msg != last && strings.HasPrefix(msg, "disconnected") {
+			last = msg
+			logRecordErr(fmt.Errorf("sync: %s", msg))
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go ag.run(ctx)
+	systray.Run(func() {
+		systray.SetIcon(trayIcon())
+		systray.SetTitle("cpm")
+		systray.SetTooltip("cpm clipboard sync - " + cfg.Remote.URL)
+		open := systray.AddMenuItem("Open web UI", cfg.Remote.URL)
+		systray.AddSeparator()
+		apply := systray.AddMenuItemCheckbox("Apply clipboard from other devices", "", ag.applyRemote.Load())
+		systray.AddSeparator()
+		quit := systray.AddMenuItem("Quit", "")
+		go func() {
+			for range open.ClickedCh {
+				openURL(cfg.Remote.URL)
+			}
+		}()
+		go func() {
+			for range apply.ClickedCh {
+				on := !ag.applyRemote.Load()
+				ag.applyRemote.Store(on)
+				if on {
+					apply.Check()
+				} else {
+					apply.Uncheck()
+				}
+			}
+		}()
+		go func() { <-quit.ClickedCh; systray.Quit() }()
+	}, cancel)
+	return 0
 }

@@ -63,7 +63,11 @@ func cmdTUI(ui *UI, cfg *Config, args []string) int {
 		}
 	}
 	in := bufio.NewReader(os.Stdin)
-	c := NewClient(base, token)
+	c, err := NewClientTLS(cfg, base, token)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, ui.bad("error:"), err)
+		return 1
+	}
 	if token == "" {
 		if user == "" {
 			user = prompt(in, "user: ")

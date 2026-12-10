@@ -1,0 +1,16 @@
+# Clipboard sync agent for a Linux desktop session (needs a clipboard tool: wl-clipboard or xclip).
+#   mkdir -p ~/.config/systemd/user && cp cpm-sync.user.service ~/.config/systemd/user/cpm-sync.service
+#   systemctl --user daemon-reload && systemctl --user enable --now cpm-sync
+# Requires: cpm config set remote.url https://HOST:8787  and  cpm config set remote.token cpm_...
+[Unit]
+Description=cpm clipboard sync
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/cpm sync
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

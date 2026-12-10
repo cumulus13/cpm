@@ -44,6 +44,10 @@ func run(args []string) int {
 			return cmdUser(ui, cfg, args[1:])
 		case "__record":
 			return cmdRecord(cfg, args[1:])
+		case "sync":
+			return cmdSync(ui, cfg, args[1:])
+		case "tls":
+			return cmdTLS(ui, cfg, args[1:])
 		case "monitor":
 			return cmdMonitor(ui, cfg, args[1:])
 		case "autostart":
@@ -85,8 +89,10 @@ func usage(ui *UI) {
   cpm serve [--listen ADDR]        web UI + REST API
   cpm tui [--url U] [--token T]    terminal client for the server
   cpm tray                         tray icon + server in one process (build with -tags tray)
+  cpm sync [--no-apply]            share the clipboard with your other devices through a cpm server
+  cpm tls init|fingerprint         self-signed certificate for internet use + the pin for clients
   cpm monitor                      foreground monitor mode: record everything copied by any app
-  cpm autostart enable|disable|status [--serve]   start tray (or server) at login, native per OS
+  cpm autostart enable|disable|status [--serve|--sync]   start tray (or server/sync) at login, native per OS
   cpm token new [NAME]             create an API token (local DB)
   cpm user set NAME PASSWORD       create/update a web user (local DB)
   cpm version
@@ -167,12 +173,16 @@ func cmdCopy(ui *UI, cfg *Config, args []string) int {
 
 func newEntry(text string) Entry {
 	host, _ := os.Hostname()
-	return Entry{Text: text, Kind: "path", Host: host, OS: runtime.GOOS, Source: "cli", CreatedAt: time.Now().Unix()}
+	return Entry{UID: randHex(16), Device: host, Text: text, Kind: "path", Host: host, OS: runtime.GOOS, Source: "cli", CreatedAt: time.Now().Unix()}
 }
 
 func record(cfg *Config, e Entry, noNotify bool, tr *trace) error {
 	if cfg.Remote.URL != "" { // server stores and notifies
-		return NewClient(cfg.Remote.URL, cfg.Remote.Token).Add(e)
+		c, err := NewClientTLS(cfg, cfg.Remote.URL, cfg.Remote.Token)
+		if err != nil {
+			return err
+		}
+		return c.Add(e)
 	}
 	st, err := OpenStore(cfg)
 	if err != nil {
@@ -252,7 +262,10 @@ func cmdHistory(ui *UI, cfg *Config, args []string) int {
 	var items []Entry
 	var err error
 	if cfg.Remote.URL != "" {
-		items, _, err = NewClient(cfg.Remote.URL, cfg.Remote.Token).List(q)
+		var c *Client
+		if c, err = NewClientTLS(cfg, cfg.Remote.URL, cfg.Remote.Token); err == nil {
+			items, _, err = c.List(q)
+		}
 	} else {
 		var st *Store
 		if st, err = OpenStore(cfg); err == nil {

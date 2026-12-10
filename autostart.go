@@ -7,7 +7,7 @@ import (
 )
 
 func cmdAutostart(ui *UI, cfg *Config, args []string) int {
-	usage := "usage: cpm autostart enable|disable|status [--serve]   (default mode: tray)"
+	usage := "usage: cpm autostart enable|disable|status [--serve|--sync]   (default mode: tray)"
 	if len(args) == 0 {
 		fmt.Println(usage)
 		return 2
@@ -16,6 +16,8 @@ func cmdAutostart(ui *UI, cfg *Config, args []string) int {
 	for _, a := range args[1:] {
 		if a == "--serve" {
 			mode = "serve"
+		} else if a == "--sync" {
+			mode = "sync"
 		} else {
 			fmt.Println(usage)
 			return 2
