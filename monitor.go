@@ -130,6 +130,41 @@ func (o *monitorOpts) run(ctx context.Context) {
 	}
 }
 
+// asyncNotifier returns a function that queues notifications for a background worker, so a
+// slow or unreachable Growl host can never stall clipboard polling. Drops when the queue is full.
+func asyncNotifier(ctx context.Context, send func(Entry)) func(Entry) {
+	q := make(chan Entry, 64)
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case e := <-q:
+				send(e)
+			}
+		}
+	}()
+	return func(e Entry) {
+		select {
+		case q <- e:
+		default:
+		}
+	}
+}
+
+// growlSender notifies through Growl when the (runtime) growl setting is on.
+func growlSender(cfg *Config, st *Store) func(Entry) {
+	return func(e Entry) {
+		set := st.LoadSettings(cfg)
+		if !set.GrowlEnabled {
+			return
+		}
+		if err := NewGrowl(cfg, set.GrowlHost).Notify("cpm: clipboard", e.Text); err != nil {
+			logRecordErr(fmt.Errorf("growl: %w", err))
+		}
+	}
+}
+
 // startLocalMonitor runs the monitor inside a server/tray process, switchable at runtime.
 func startLocalMonitor(ctx context.Context, cfg *Config, st *Store, srv *Server) {
 	o := &monitorOpts{
@@ -139,15 +174,13 @@ func startLocalMonitor(ctx context.Context, cfg *Config, st *Store, srv *Server)
 			e, ok := st.Latest()
 			return e.Text, e.CreatedAt, ok
 		},
-		enabled: func() bool { return st.MonitorEnabled(cfg) },
-		onRecorded: func(e Entry) {
-			srv.invalidate()
-			if cfg.Monitor.Notify {
-				if set := st.LoadSettings(cfg); set.GrowlEnabled {
-					_ = NewGrowl(cfg, set.GrowlHost).Notify("cpm: clipboard", e.Text)
-				}
-			}
-		},
+		enabled:    func() bool { return st.MonitorEnabled(cfg) },
+		onRecorded: nil,
+	}
+	notify := asyncNotifier(ctx, growlSender(cfg, st))
+	o.onRecorded = func(e Entry) {
+		srv.invalidate()
+		notify(e) // every newly recorded (de-duplicated) clipboard item
 	}
 	go o.run(ctx)
 }
@@ -175,13 +208,24 @@ func cmdMonitor(ui *UI, cfg *Config, args []string) int {
 			return e.Text, e.CreatedAt, ok
 		}
 	}
+	var notify func(Entry)
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if cfg.Remote.URL == "" { // remote mode: the server sends the notification
+		st2, err := OpenStore(cfg)
+		if err == nil {
+			defer st2.Close()
+			notify = asyncNotifier(ctx, growlSender(cfg, st2))
+		}
+	}
 	n := 0
 	o.onRecorded = func(e Entry) {
+		if notify != nil {
+			notify(e)
+		}
 		n++
 		fmt.Printf("%s %s #%d recorded (%d chars)\n", ui.dim(time.Now().Format("15:04:05")), ui.icon("📋", "+"), n, len([]rune(e.Text)))
 	}
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
 	fmt.Printf("%s monitoring the clipboard (every %v). Ctrl+C to stop.\n", ui.icon("👁", "*"), o.interval())
 	o.run(ctx)
 	return 0

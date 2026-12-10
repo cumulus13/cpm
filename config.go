@@ -43,7 +43,6 @@ type Config struct {
 		IntervalMS  int    `json:"interval_ms"`  // poll interval; non-Windows is floored at 1000
 		MaxBytes    int    `json:"max_bytes"`    // longer text is skipped (0 = no limit)
 		IgnoreRegex string `json:"ignore_regex"` // matching text is never recorded
-		Notify      bool   `json:"notify"`       // Growl notification per recorded item
 	} `json:"monitor"`
 
 	Retention struct {

@@ -65,7 +65,8 @@ at runtime while `cpm serve`/`cpm tray` runs); or run `cpm monitor` in the foreg
   `Clipboard Viewer Ignore`) are skipped.
 - Linux/macOS/Termux: polls every >= 1 s through `wl-paste`/`xclip`/`xsel`/`pbpaste`/`termux-clipboard-get` (a process per poll).
 - What was on the clipboard when monitoring started is not recorded; consecutive duplicates and cpm's own copies are not duplicated.
-- Settings: `monitor.interval_ms`, `monitor.max_bytes` (longer text is skipped), `monitor.ignore_regex`, `monitor.notify` (Growl per item).
+- Settings: `monitor.interval_ms`, `monitor.max_bytes` (longer text is skipped), `monitor.ignore_regex`.
+- Growl: every newly recorded item (consecutive duplicates are not repeated) triggers a notification whenever Growl is enabled (`growl.enabled`, tray or web toggle), exactly like CLI copies. Sent in the background, so a slow Growl host never delays recording.
 - Privacy: this captures anything you copy, including secrets. Retention (`retention.days`, `retention.max_entries`) still applies; use `ignore_regex`
   for patterns you never want stored. The tray deliberately does not list clipboard contents; browse them in the web UI or `cpm tui`.
 

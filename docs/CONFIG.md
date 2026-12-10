@@ -17,7 +17,7 @@ Edit with `cpm config set KEY VALUE` (dotted keys).
 | `growl.icon` | *(empty)* | PNG path; empty = embedded `assets/cpm.png` |
 | `monitor.enabled` | `false` | record everything copied (see README, Monitor mode); runtime value in the DB overrides |
 | `monitor.interval_ms`, `monitor.max_bytes` | `500`, `262144` | poll interval (>= 1000 off Windows); longer text is skipped |
-| `monitor.ignore_regex`, `monitor.notify` | *(empty)*, `false` | never record matching text; Growl per recorded item |
+| `monitor.ignore_regex` | *(empty)* | never record matching text |
 | `retention.days`, `retention.max_entries` | `90`, `0` | `0` disables the limit |
 
 Environment: `CPM_CONFIG`, `CPM_HOME`, `CPM_USER`, `CPM_PASSWORD` (TUI), `NO_COLOR`, `COLUMNS` (TUI width).

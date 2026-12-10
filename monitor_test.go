@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"regexp"
 	"strings"
 	"testing"
@@ -83,5 +84,56 @@ func TestMonitorSkipsOwnRecentCopy(t *testing.T) {
 	o.step(&s, true, nil)
 	if len(*got) != 0 {
 		t.Fatalf("duplicate recorded: %+v", *got)
+	}
+}
+
+// Every newly recorded item is notified exactly once; duplicates are not.
+func TestMonitorNotifiesOncePerNewItem(t *testing.T) {
+	f := &fakeClip{text: "init", seq: 1}
+	o, _ := setup(t, f, true)
+	o.cfg.Monitor.MaxBytes = 0
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	got := make(chan string, 16)
+	notify := asyncNotifier(ctx, func(e Entry) { got <- e.Text })
+	o.onRecorded = notify
+	var s monState
+	o.step(&s, true, nil) // prime
+	for i, txt := range []string{"one", "one", "two", "two", "one"} {
+		f.text, f.seq = txt, uint64(10+i)
+		o.step(&s, true, nil)
+	}
+	var texts []string
+	for len(texts) < 3 {
+		select {
+		case x := <-got:
+			texts = append(texts, x)
+		case <-time.After(2 * time.Second):
+			t.Fatalf("missing notifications, got %v", texts)
+		}
+	}
+	select {
+	case x := <-got:
+		t.Fatalf("unexpected extra notification %q", x)
+	case <-time.After(150 * time.Millisecond):
+	}
+	if strings.Join(texts, ",") != "one,two,one" {
+		t.Fatalf("got %v", texts)
+	}
+}
+
+// A slow notifier must not stall the poll loop.
+func TestNotifierDoesNotBlock(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	block := make(chan struct{})
+	n := asyncNotifier(ctx, func(Entry) { <-block })
+	start := time.Now()
+	for i := 0; i < 200; i++ {
+		n(Entry{Text: "x"})
+	}
+	close(block)
+	if time.Since(start) > 500*time.Millisecond {
+		t.Fatal("notifier blocked the caller")
 	}
 }
